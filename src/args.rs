@@ -16,6 +16,15 @@ pub struct Args {
     /// Mute audio
     #[arg(short, long, default_value_t = false)]
     pub mute: bool,
+    /// Pass keyboard to C64U
+    #[arg(short, long, default_value_t = false)]
+    pub keyboard: bool,
+    /// Address of the C64U REST API (required when --keyboard is set)
+    #[arg(long)]
+    pub u64_address: Option<Ipv4Addr>,
+    /// Network password of the C64U REST API, if one is configured
+    #[arg(long, env = "U64_PASSWORD", hide_env_values = true)]
+    pub u64_password: Option<String>,
     /// Alternate RGB palette
     #[arg(short, long, value_parser = parse_palette, value_delimiter = ',')]
     pub palette: Vec<u32>,

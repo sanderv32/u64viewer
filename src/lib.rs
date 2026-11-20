@@ -1,6 +1,7 @@
 pub mod args;
 pub mod audio;
 pub mod constants;
+pub mod keyboard;
 pub mod network;
 pub mod ringbuffer;
 pub mod video;

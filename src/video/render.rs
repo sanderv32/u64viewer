@@ -1,11 +1,56 @@
-use minifb::{Key, WindowOptions};
-use tokio::sync::mpsc::Receiver;
+use std::collections::BTreeSet;
+
+use minifb::{InputCallback, Key, KeyRepeat, WindowOptions};
+use tokio::sync::mpsc::{Receiver, Sender};
+use tracing::{debug, warn};
 
 use crate::constants::{COLORS, HEIGHT, WIDTH, colors_to_u32};
+use crate::keyboard::{C64Key, KeyEvent, desired_held, from_char, handled_by_matrix};
 
 pub struct Window {
     pub width: usize,
     pub height: usize,
+}
+
+/// Queues `event` without blocking the render thread; a full queue means
+/// the device is not keeping up, so the event is dropped.
+fn send_key(tx: &Sender<KeyEvent>, event: KeyEvent) {
+    if tx.try_send(event).is_err() {
+        warn!("Keyboard queue full or closed, dropping {event:?}");
+    }
+}
+
+/// Types digits and punctuation as taps. Letters, space and control keys
+/// are held on the matrix by the polling in [`run_window`] instead.
+struct KeyboardInput {
+    tx: Sender<KeyEvent>,
+}
+
+impl InputCallback for KeyboardInput {
+    fn add_char(&mut self, uni_char: u32) {
+        let Some(c) = char::from_u32(uni_char) else {
+            return;
+        };
+        if handled_by_matrix(c) {
+            return;
+        }
+        if let Some(keys) = from_char(c) {
+            send_key(&self.tx, KeyEvent::Tap(keys));
+        } else {
+            debug!("No C64 key for {c:?}");
+        }
+    }
+}
+
+/// Sends the presses and releases that turn `held` into `now`.
+fn sync_held(tx: &Sender<KeyEvent>, held: &mut BTreeSet<C64Key>, now: BTreeSet<C64Key>) {
+    for &key in held.difference(&now) {
+        send_key(tx, KeyEvent::Release(key));
+    }
+    for &key in now.difference(held) {
+        send_key(tx, KeyEvent::Press(key));
+    }
+    *held = now;
 }
 
 /// # Panics
@@ -16,6 +61,7 @@ pub fn run_window(
     win_config: &Window,
     palette: Option<&[u32]>,
     video_rx: &mut Receiver<Vec<u8>>,
+    keyboard_tx: Option<Sender<KeyEvent>>,
 ) -> Result<(), String> {
     let mut window = minifb::Window::new(
         "U64 Viewer - ESC to exit",
@@ -28,6 +74,10 @@ pub fn run_window(
         },
     )
     .map_err(|e| format!("ERROR: {e}"))?;
+
+    let keyboard_tx = keyboard_tx.inspect(|tx| {
+        window.set_input_callback(Box::new(KeyboardInput { tx: tx.clone() }));
+    });
 
     let mut frame = vec![0u32; WIDTH * HEIGHT].into_boxed_slice();
     let colors: [[u8; 4]; 16] = if let Some(palette) = palette
@@ -46,7 +96,14 @@ pub fn run_window(
         COLORS
     };
 
+    let mut held = BTreeSet::new();
     while window.is_open() && !window.is_key_down(Key::Escape) {
+        if let Some(tx) = &keyboard_tx {
+            sync_held(tx, &mut held, desired_held(&window.get_keys()));
+            if window.is_key_pressed(Key::PageUp, KeyRepeat::No) {
+                send_key(tx, KeyEvent::Restore);
+            }
+        }
         while let Ok(video_buffer) = video_rx.try_recv() {
             let mut pos = 0;
             for y_pos in 0..video_buffer.len() {
@@ -68,6 +125,9 @@ pub fn run_window(
         _ = window.update_with_buffer(&frame, WIDTH, HEIGHT);
         // TODO: Do we really need this sleep?
         std::thread::sleep(std::time::Duration::from_millis(16));
+    }
+    if let Some(tx) = &keyboard_tx {
+        send_key(tx, KeyEvent::ReleaseAll);
     }
     Ok(())
 }
