@@ -10,8 +10,8 @@ fn test_audio_buffer_thread_safety() {
         let mut buf = buffer_writer
             .lock()
             .expect("Failed to acquire lock on buffer");
-        for i in 0..200 {
-            buf.push(i as f32);
+        for i in 0..200u8 {
+            buf.push(f32::from(i));
         }
     });
 

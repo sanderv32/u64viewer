@@ -36,8 +36,8 @@ fn test_pop_returns_samples_after_min_fill() {
     let mut buffer = RingBuffer::new(1000, 10);
 
     // Fill buffer past min_fill
-    for i in 0..20 {
-        buffer.push(0.1 * i as f32);
+    for i in 0..20u8 {
+        buffer.push(0.1 * f32::from(i));
     }
 
     // Now it should return actual samples
@@ -51,8 +51,8 @@ fn test_buffer_max_size_enforcement() {
     let mut buffer = RingBuffer::new(10, 5);
 
     // Push more samples than max_size
-    for i in 0..20 {
-        buffer.push(i as f32);
+    for i in 0..20u8 {
+        buffer.push(f32::from(i));
     }
 
     // Should not exceed max_size

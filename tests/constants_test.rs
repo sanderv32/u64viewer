@@ -16,19 +16,19 @@ fn test_color_format() {
 #[test]
 fn test_colors_to_u32_black() {
     let black = [0x00, 0x00, 0x00, 0x00];
-    assert_eq!(colors_to_u32(black), 0x00000000);
+    assert_eq!(colors_to_u32(black), 0x0000_0000);
 }
 
 #[test]
 fn test_colors_to_u32_white() {
     let white = [0x00, 0xFF, 0xFF, 0xFF];
-    assert_eq!(colors_to_u32(white), 0x00FFFFFF);
+    assert_eq!(colors_to_u32(white), 0x00FF_FFFF);
 }
 
 #[test]
 fn test_colors_to_u32_red() {
     let red = [0x00, 0xFF, 0x00, 0x00];
-    assert_eq!(colors_to_u32(red), 0x00FF0000);
+    assert_eq!(colors_to_u32(red), 0x00FF_0000);
 }
 
 #[test]
